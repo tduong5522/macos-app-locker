@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.toan.applocker.agent</string>
+	<!-- Path inside the .app bundle (used by SMAppService.agent) -->
+	<key>BundleProgram</key>
+	<string>Contents/MacOS/AppLocker</string>
+	<key>AssociatedBundleIdentifiers</key>
+	<array>
+		<string>com.toan.applocker</string>
+	</array>
+	<!-- Start at login -->
+	<key>RunAtLoad</key>
+	<true/>
+	<!-- Restart only if it did NOT exit cleanly (crash / force quit / kill).
+	     An authorized "Quit" exits with code 0, so it stays quit. -->
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>LimitLoadToSessionType</key>
+	<string>Aqua</string>
+</dict>
+</plist>
