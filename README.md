@@ -1,18 +1,126 @@
 # 🔒 App Locker
 
-A tiny macOS menu bar app that locks the apps you choose behind **Touch ID**, with your **Mac login password** as backup.
-Swift + SwiftUI, macOS 14+, no Dock icon.
+A tiny macOS menu bar app that locks the apps you choose behind **Touch ID**, with your
+**Mac login password** as backup. No Dock icon, no fuss — just a lock icon in your menu bar.
+
+Think of it like a privacy screen for individual apps: pick Messages, Notes, your password
+manager, whatever — next time someone picks up your Mac and switches to one of them, they
+hit a frosted lock screen and need your fingerprint (or password) to get through.
 
 ---
 
-## 1. First-time setup
+## What it does
+
+- **Lock any app** — Messages, Notes, a journal app, whatever you don't want someone
+  casually opening if they pick up your Mac.
+- **Touch ID or password** to unlock, same as unlocking your Mac itself.
+- **Grace period** — once you've unlocked an app, it stays unlocked for a few minutes
+  (default 5) so you're not re-authenticating every time you switch away and back.
+- **Locks everything** automatically on sleep, screen lock, or fast user switching —
+  or instantly with "Lock all now" from the menu.
+- **Anti-tamper basics** — quitting the app itself requires Touch ID, and it can
+  auto-restart if force-quit (optional, see [Launch at login](#launch-at-login--auto-restart)).
+- **Light/Dark appearance** and a bit of color — not just another gray system utility.
+
+> **Honest limit:** this stops casual snoopers — someone picking up your Mac and poking
+> around. It is **not** a defense against someone with admin rights and Terminal skills;
+> your real protection against that is FileVault plus a strong login password.
+
+---
+
+## Installing it
+
+There's no signed release yet — you build it yourself from source (it's a small project,
+takes under a minute):
+
+```bash
+git clone https://github.com/tduong5522/macos-app-locker.git
+cd macos-app-locker
+
+brew install xcodegen      # turns project.yml into an Xcode project (one-time)
+xcodegen                   # generates AppLocker.xcodeproj
+
+xcodebuild -project AppLocker.xcodeproj -scheme AppLocker -configuration Debug -derivedDataPath build build
+```
+
+Then move it where a real app belongs and launch it:
+
+```bash
+cp -R build/Build/Products/Debug/AppLocker.app /Applications/
+open /Applications/AppLocker.app
+```
+
+A 🔒 icon appears in your menu bar — that's App Locker running. (It has `LSUIElement` set,
+so by design it never shows up in the Dock or Cmd+Tab — the menu bar icon is the only way in.)
+
+> First time building? See [Development → First-time setup](#first-time-setup) below if
+> anything doesn't go smoothly (e.g. you need the full Xcode app installed, not just the
+> Command Line Tools).
+
+---
+
+## Using it
+
+### Open the manager
+
+Click the 🔒 in the menu bar → **"Open App Locker…"**. You'll be asked for Touch ID or your
+Mac password — that's the manager window itself being locked, same as any app on your list.
+
+### Add an app to lock
+
+Inside the manager window:
+- Click **"+"** → **"Choose from Applications…"** (pick one or several — hold ⌘ or ⇧ to
+  multi-select) or **"Choose from running apps"**, **or**
+- Just **drag a `.app` icon** from Finder straight into the list.
+
+Toggle it **on** (the orange switch) and it's locked from then on.
+
+### Remove an app
+
+Select it and click **"−"**, press **Delete**, or right-click → **Remove**. You get a
+5-second **Undo** banner in case you change your mind.
+
+### Day-to-day use
+
+Switch to a locked app (click its Dock icon, Cmd+Tab to it, whatever) → the screen goes
+frosted and dark → authenticate with Touch ID or your password → the app comes right back,
+exactly as you left it (chats, open tabs, everything intact). Click **"Never mind"** instead
+and the app just stays hidden.
+
+### Settings in the manager window
+
+| Setting | What it does |
+|---|---|
+| **Appearance** | Force Light or Dark regardless of your system setting, or leave it on System |
+| **Grace period** | How many minutes an unlocked app stays unlocked before it needs Touch ID again |
+| **Launch at login + auto-restart** | See [below](#launch-at-login--auto-restart) |
+| **Notification privacy** | Opens System Settings → Notifications directly — App Locker can't block another app's notification previews itself (no API for that), so turn off previews there for anything you lock |
+| **Lock all now** | Instantly re-locks everything, no need to wait for sleep/screen-lock |
+
+### Launch at login + auto-restart
+
+This toggle makes App Locker start automatically when you log in, **and** restart itself
+within a few seconds if someone force-quits it. For it to work reliably:
+
+1. The app needs to live in **`/Applications`** (not run straight from Xcode's build folder).
+2. macOS may ask you to approve it once in **System Settings → General → Login Items**.
+
+If it says "Agent not found", that's the #1 cause — move it to `/Applications` first.
+
+---
+
+## Development
+
+The rest of this README is for building, testing, and modifying App Locker itself.
+
+### First-time setup
 
 ```bash
 # 1. Install XcodeGen (turns project.yml into an Xcode project)
 brew install xcodegen
 
 # 2. Generate the project
-cd ~/personal/AppLocker
+cd macos-app-locker
 xcodegen
 
 # 3. Open it
@@ -20,9 +128,10 @@ open AppLocker.xcodeproj
 ```
 
 In Xcode press **▶️ Run** (scheme `AppLocker`, destination `My Mac`).
-A 🔒 appears in the menu bar → **Open App Locker…** → Touch ID → add apps.
 
 > Added or renamed a file? Just run `xcodegen` again. Never edit the `.xcodeproj` by hand — it's generated (and git-ignored).
+>
+> Building needs the **full Xcode app**, not just the Command Line Tools — `xcodebuild` and `XCTest` only ship inside Xcode.app. If `xcode-select -p` points at `/Library/Developer/CommandLineTools`, install Xcode from the App Store, then run `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer`.
 
 ### Build from Terminal (or let Claude Code do it)
 
@@ -37,7 +146,7 @@ xcodebuild -project AppLocker.xcodeproj -scheme AppLocker -destination 'platform
 
 ---
 
-## 2. Signing & "Launch at login + auto-restart"
+## Signing & "Launch at login + auto-restart" (dev notes)
 
 The project builds out of the box with **Sign to Run Locally** (ad-hoc, no Apple account).
 That's enough for locking apps.
@@ -56,7 +165,7 @@ replace `BundleProgram` with `Program` = `/Applications/AppLocker.app/Contents/M
 
 ---
 
-## 3. How it works
+## How it works (technical)
 
 | Event | What happens |
 |---|---|
@@ -67,19 +176,11 @@ replace `BundleProgram` with `Program` = `/Applications/AppLocker.app/Contents/M
 | Mac **sleeps** / **screen locks** / **Lock all now** | Everything locks, locked apps get hidden |
 | App **quits** | Next launch needs Touch ID |
 
-**Manager window** (🔒 → Open App Locker…): needs Touch ID, re-locks when closed, on sleep, or after 1 min in the background.
-Add apps with **+** (Applications folder or running apps) or drag `.app` files in. Remove with **−**, Delete key or right-click (Undo for 5 s).
-Switches pause a lock without removing the app. Finder, the locker itself and system processes can't be locked.
-
-**Anti-tamper:** Quit from the menu needs Touch ID · normal "Quit" from Activity Monitor is refused ·
-Force Quit → the LaunchAgent restarts it (when enabled) · tip: lock **Activity Monitor** too.
-
-> Honest limit: this stops casual snoopers. Someone with admin rights + Terminal skills can still disable it.
-> Your real protection against that is **FileVault** + a strong login password.
+**Anti-tamper:** Quit from the menu needs Touch ID · normal "Quit" from Activity Monitor, or a plain `kill`/`pkill`, is refused · Force Quit (`kill -9`) → the LaunchAgent restarts it (when enabled) · tip: lock **Activity Monitor** too.
 
 ---
 
-## 4. Project layout
+## Project layout
 
 ```
 project.yml                    XcodeGen config
@@ -89,14 +190,16 @@ Config/
   com.toan.applocker.agent.plist   KeepAlive LaunchAgent (copied into the .app)
 AppLocker/
   AppLockerApp.swift           @main + MenuBarExtra
-  AppDelegate.swift            startup, block unauthorized quit, single instance
+  AppDelegate.swift            startup, block unauthorized quit, single instance, SIGTERM guard
+  Assets.xcassets/             app icon
   Core/
     LockPolicy.swift           pure grace-period logic (unit tested)
     AppMonitor.swift           NSWorkspace launch/activate/sleep/screen-lock events
     LockController.swift       hide app → overlay → Touch ID → unhide
     AuthService.swift          LAContext .deviceOwnerAuthentication
-    SettingsStore.swift        UserDefaults: locked apps + grace minutes, blocklist
+    SettingsStore.swift        UserDefaults: locked apps + grace minutes + appearance, blocklist
     LoginService.swift         SMAppService agent
+    NotificationSettingsLink.swift   opens System Settings → Notifications
   UI/
     LockOverlay.swift          full-screen lock screen windows
     ManagerView.swift          manager window, Touch ID gate, list/add/remove
@@ -107,7 +210,7 @@ AppLockerTests/
 
 ---
 
-## 5. Manual test checklist
+## Manual test checklist
 
 - [ ] 1. Open a locked app → Touch ID prompt
 - [ ] 2. Cmd+Tab back within the grace period → no prompt; after it → prompt
@@ -120,7 +223,8 @@ AppLockerTests/
 - [ ] 9. Manager re-locks after 1 min in the background
 - [ ] 10. Try adding Finder → "can't be locked" message
 - [ ] 11. The Touch ID / password dialog appears **on top of** the lock screen (not hidden behind it)
+- [ ] 12. `kill <pid>` / `pkill AppLocker` from Terminal does **not** quit it; `kill -9` does
 
-## 6. Not in v1
+## Not in v1
 
 Idle lock · per-app grace · Endpoint Security · App Store / Developer ID release · failed-attempt counter / intruder photo · unlock logs · iCloud sync
